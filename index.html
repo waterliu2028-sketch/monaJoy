@@ -2228,8 +2228,8 @@ const tagNames = {
         }
 
         function getLevelTime(level) {
-            const times = { 1: 35, 2: 30, 3: 30, 4: 30, 5: 40, 6: 30, 7: 45, 8: 20, 9: 35, 10: 20, 11: 40, 12: 30 };
-            return times[level] || 30;
+            const times = { 1: 60, 2: 50, 3: 60, 4: 60, 5: 75, 6: 45, 7: 90, 8: 60, 9: 80, 10: 45, 11: 90, 12: 60 };
+            return times[level] || 60;
         }
 
         // 当前题目的"可选词池"——优先用无尽题库，否则用当前关的词
@@ -2243,6 +2243,11 @@ const tagNames = {
         // ================================================================
         let isMuted = false;
         let petBubbleTimer = null;
+        let speakSafetyTimer = null;
+        let delayedSpeakTimer = null;
+        let advanceTimer = null;
+        let orderSafetyTimer = null;
+        let orderPlaySession = 0;
 
         function setSpeakingUI(active) {
             document.querySelectorAll('.speaker-btn').forEach(btn => {
@@ -2250,16 +2255,61 @@ const tagNames = {
             });
         }
 
+        function clearPendingAsync() {
+            if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
+            if (delayedSpeakTimer) { clearTimeout(delayedSpeakTimer); delayedSpeakTimer = null; }
+            if (advanceTimer) { clearTimeout(advanceTimer); advanceTimer = null; }
+            if (orderSafetyTimer) { clearTimeout(orderSafetyTimer); orderSafetyTimer = null; }
+            orderPlaySession++;
+            isOrderPlaying = false;
+            setSpeakingUI(false);
+            if ('speechSynthesis' in window) {
+                try { window.speechSynthesis.cancel(); } catch (e) {}
+            }
+        }
+
+        function scheduleAdvance(fn, delay = 400) {
+            if (advanceTimer) { clearTimeout(advanceTimer); advanceTimer = null; }
+            isPlaying = false;
+            advanceTimer = setTimeout(() => {
+                advanceTimer = null;
+                if (levelCompleted || isPaused || isEndlessMode) return;
+                isPlaying = true;
+                fn();
+            }, delay);
+        }
+
+        function showTimeoutOverlay() {
+            const existing = document.getElementById('timeoutOverlay');
+            if (existing) existing.remove();
+            const ov = document.createElement('div');
+            ov.className = 'pair-complete-overlay';
+            ov.id = 'timeoutOverlay';
+            ov.innerHTML = `<div class="pair-complete-card"><div class="q-complete-icon">⏰</div><div class="q-complete-title">时间到啦！</div><div class="q-complete-sub">再加快一点点节奏就能过关啦</div><div class="stage-cta-row"><button class="action-button green" type="button" data-action="retry-level">🔄 再试一次</button><button class="action-button secondary" type="button" data-action="go-home">🏠 返回选词</button></div></div>`;
+            questionArea.appendChild(ov);
+        }
+
         function speakWord(word) {
             if (isMuted || !('speechSynthesis' in window)) return;
-            window.speechSynthesis.cancel();
-            const u = new SpeechSynthesisUtterance(word);
-            u.lang = 'en-US';
-            u.rate = 0.95;
-            setSpeakingUI(true);
-            u.onend = () => setSpeakingUI(false);
-            u.onerror = () => setSpeakingUI(false);
-            window.speechSynthesis.speak(u);
+            if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
+            try {
+                window.speechSynthesis.cancel();
+                const u = new SpeechSynthesisUtterance(word);
+                u.lang = 'en-US';
+                u.rate = 0.95;
+                setSpeakingUI(true);
+                const done = () => {
+                    if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
+                    setSpeakingUI(false);
+                };
+                u.onend = done;
+                u.onerror = done;
+                window.speechSynthesis.speak(u);
+                // Fallback for iOS WeChat WebView where onend occasionally doesn't fire
+                speakSafetyTimer = setTimeout(done, 2500);
+            } catch (e) {
+                setSpeakingUI(false);
+            }
         }
 
         function updateTimeBar(current, total) {
@@ -2398,11 +2448,14 @@ const tagNames = {
                     timerInterval = null;
                     timerDisplay.innerText = '⏳ 0s';
                     isPlaying = false;
-                    messageBox.innerText = '⏰ 时间到！点击"重玩本关"重新挑战';
+                    clearPendingAsync();
+                    showTimeoutOverlay();
+                    messageBox.innerText = '⏰ 时间到啦！点击「再试一次」继续挑战';
                 }
             }, 1000);
         }
         function stopTimer() {
+            clearPendingAsync();
             if (isEndlessMode) return;   // 无尽模式不关掉总计时
             if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
         }
@@ -2414,6 +2467,7 @@ const tagNames = {
             if (levelCompleted) { messageBox.innerText = '⚠️ 关卡已完成，无需暂停'; return; }
             isPaused = !isPaused;
             if (isPaused) {
+                clearPendingAsync();
                 pauseBtn.textContent = '▶️ 继续';
                 const overlay = document.createElement('div');
                 overlay.className = 'pause-overlay active';
@@ -2434,13 +2488,15 @@ const tagNames = {
         // ================================================================
         // 10. 重玩本关
         // ================================================================
-        function restartCurrentLevel() {
-            if (confirm('🔄 重新开始本关？')) {
+        function restartCurrentLevel(skipConfirm = false) {
+            if (skipConfirm || confirm('🔄 重新开始本关？')) {
                 stopTimer();
                 isPaused = false;
                 pauseBtn.textContent = '⏸️ 暂停';
                 const overlay = document.getElementById('pauseOverlay');
                 if (overlay) overlay.remove();
+                const timeoutOv = document.getElementById('timeoutOverlay');
+                if (timeoutOv) timeoutOv.remove();
                 const allWords = getWordsByTags(selectedTags);
                 if (allWords.length >= 5) gameWords = pickRandomWords(allWords, 20);
                 loadLevel();
@@ -2458,6 +2514,8 @@ const tagNames = {
                 pauseBtn.textContent = '⏸️ 暂停';
                 const overlay = document.getElementById('pauseOverlay');
                 if (overlay) overlay.remove();
+                const timeoutOv = document.getElementById('timeoutOverlay');
+                if (timeoutOv) timeoutOv.remove();
                 selectedTags = ["unit1"];
                 renderTags();
                 questionArea.innerHTML = `<div class="welcome-card"><div class="welcome-emoji">🦄</div><div class="welcome-title">欢迎来到彩虹单词乐园</div><div class="welcome-sub">先在上方勾选单元，点击「选词完成」就能开玩啦</div></div>`;
@@ -2778,7 +2836,7 @@ const tagNames = {
                             addEndlessTime(3);
                         } else {
                             messageBox.innerText = '✅ 太棒啦！你选对啦！🎉';
-                            setTimeout(() => {
+                            scheduleAdvance(() => {
                                 choiceIndex++;
                                 renderChoiceQuestion();
                                 if (choiceIndex < choiceWords.length) {
@@ -2801,7 +2859,7 @@ const tagNames = {
         // ================================================================
         function loadLevel3() {
             const shuffled = shuffleArray([...gameWords]);
-            const count = Math.min(15, shuffled.length);
+            const count = Math.min(8, shuffled.length);
             listenWords = shuffled.slice(0, count);
             listenIndex = 0;
             isPlaying = true;
@@ -2869,7 +2927,7 @@ const tagNames = {
                             addEndlessTime(3);
                         } else {
                             messageBox.innerText = '✅ 正确！';
-                            setTimeout(() => {
+                            scheduleAdvance(() => {
                                 listenIndex++;
                                 renderListenQuestion();
                                 if (listenIndex < listenWords.length) messageBox.innerText = `🔊 第 ${listenIndex + 1} / ${listenWords.length} 题`;
@@ -2884,7 +2942,11 @@ const tagNames = {
                     }
                 });
             });
-            setTimeout(() => speakWord(item.en), 500);
+            if (delayedSpeakTimer) clearTimeout(delayedSpeakTimer);
+            delayedSpeakTimer = setTimeout(() => {
+                delayedSpeakTimer = null;
+                if (isPlaying && !isPaused && !levelCompleted) speakWord(item.en);
+            }, 350);
         }
 
         // ================================================================
@@ -3233,7 +3295,7 @@ const tagNames = {
         // ================================================================
         function loadLevel6() {
             const shuffled = shuffleArray([...gameWords]);
-            const count = Math.min(15, shuffled.length);
+            const count = Math.min(10, shuffled.length);
             judgeWords = [];
             judgeIndex = 0;
             for (let i = 0; i < count; i++) {
@@ -3284,7 +3346,7 @@ const tagNames = {
                 if (isEndlessMode) {
                     // 无尽模式：不调 renderJudgeQuestion，由 addEndlessTime 跳下一题
                 } else {
-                    setTimeout(() => {
+                    scheduleAdvance(() => {
                         renderJudgeQuestion();
                         if (judgeIndex < judgeWords.length) messageBox.innerText = `⚡ 第 ${judgeIndex + 1} / ${judgeWords.length} 题`;
                     }, 400);
@@ -3340,10 +3402,14 @@ const tagNames = {
             }
             submitBtn.onclick = handleSpellSubmit;
             submitBtn.style.display = 'none';
-            setTimeout(() => {
-                speakWord(item.en);
-                setTimeout(() => { messageBox.innerText = '✏️ 请拼写'; }, 500);
-            }, 400);
+            if (delayedSpeakTimer) clearTimeout(delayedSpeakTimer);
+            delayedSpeakTimer = setTimeout(() => {
+                delayedSpeakTimer = null;
+                if (isPlaying && !isPaused && !levelCompleted) {
+                    speakWord(item.en);
+                    messageBox.innerText = '✏️ 请拼写';
+                }
+            }, 350);
         }
 
         function handleSpellSubmit() {
@@ -3363,7 +3429,7 @@ const tagNames = {
                 if (isEndlessMode) {
                     // 无尽模式：不调 renderSpellQuestion，由 addEndlessTime 跳下一题
                 } else {
-                    setTimeout(() => {
+                    scheduleAdvance(() => {
                         if (spellIndex >= spellWords.length) { renderSpellQuestion(); submitBtn.style.display = 'none'; }
                         else renderSpellQuestion();
                     }, 400);
@@ -3478,7 +3544,7 @@ const tagNames = {
                             addEndlessTime(3);
                         } else {
                             messageBox.innerText = '✅ 正确！';
-                            setTimeout(() => {
+                            scheduleAdvance(() => {
                                 clozeIndex++;
                                 renderClozeQuestion();
                                 if (clozeIndex < clozeWords.length) messageBox.innerText = `📖 第 ${clozeIndex + 1} / ${clozeWords.length} 题`;
@@ -3499,7 +3565,7 @@ const tagNames = {
         // ================================================================
         function loadLevel9() {
             const shuffled = shuffleArray([...gameWords]);
-            const count = Math.min(8, Math.floor(shuffled.length / 4));
+            const count = Math.min(4, Math.floor(shuffled.length / 4));
             orderWords = [];
             orderIndex = 0;
             for (let i = 0; i < count; i++) {
@@ -3511,7 +3577,13 @@ const tagNames = {
             messageBox.innerText = `🔢 听音排序 ${orderWords.length} 题，加油！`;
             renderOrderQuestion();
             startTimer(timerSeconds);
-            setTimeout(() => { const btn = document.getElementById('orderSpeakerBtn'); if (btn) btn.click(); }, 500);
+            if (delayedSpeakTimer) clearTimeout(delayedSpeakTimer);
+            delayedSpeakTimer = setTimeout(() => {
+                delayedSpeakTimer = null;
+                if (!isPlaying || isPaused || levelCompleted) return;
+                const btn = document.getElementById('orderSpeakerBtn');
+                if (btn) btn.click();
+            }, 400);
         }
 
         function renderOrderQuestion() {
@@ -3536,6 +3608,9 @@ const tagNames = {
             questionArea.innerHTML = html;
 
             function playAll() {
+                if (!isPlaying || isPaused || levelCompleted) return;
+                const mySession = ++orderPlaySession;
+                if (orderSafetyTimer) { clearTimeout(orderSafetyTimer); orderSafetyTimer = null; }
                 isOrderPlaying = true;
                 const area = document.getElementById('orderOptionsArea');
                 if (area) { area.style.pointerEvents = 'none'; area.style.opacity = '0.5'; }
@@ -3543,30 +3618,49 @@ const tagNames = {
                 if (undoBtn) undoBtn.disabled = true;
                 messageBox.innerText = '🔊 正在播放，请听完再点击...';
                 let i = 0;
+                function unlockOrderUI() {
+                    const area2 = document.getElementById('orderOptionsArea');
+                    if (area2) { area2.style.pointerEvents = 'auto'; area2.style.opacity = '1'; }
+                    const undoBtn2 = document.getElementById('orderUndoBtn');
+                    if (undoBtn2) undoBtn2.disabled = orderSelected.length === 0;
+                    isOrderPlaying = false;
+                    setSpeakingUI(false);
+                }
                 function playNext() {
+                    if (mySession !== orderPlaySession || !isPlaying || isPaused || levelCompleted) {
+                        unlockOrderUI();
+                        return;
+                    }
                     if (i >= item.words.length) {
-                        const area2 = document.getElementById('orderOptionsArea');
-                        if (area2) { area2.style.pointerEvents = 'auto'; area2.style.opacity = '1'; }
-                        const undoBtn2 = document.getElementById('orderUndoBtn');
-                        if (undoBtn2) undoBtn2.disabled = orderSelected.length === 0;
-                        isOrderPlaying = false;
-                        setSpeakingUI(false);
+                        unlockOrderUI();
                         messageBox.innerText = '🔢 请按听到的顺序点击单词';
                         return;
                     }
                     const w = item.words[i];
                     if (!isMuted && 'speechSynthesis' in window) {
-                        setSpeakingUI(true);
-                        window.speechSynthesis.cancel();
-                        const u = new SpeechSynthesisUtterance(w.en);
-                        u.lang = 'en-US'; u.rate = 0.95;
-                        u.onend = function() { i++; setTimeout(playNext, 300); };
-                        u.onerror = function() { i++; setTimeout(playNext, 300); };
-                        window.speechSynthesis.speak(u);
+                        let advanced = false;
+                        const stepDone = () => {
+                            if (advanced || mySession !== orderPlaySession) return;
+                            advanced = true;
+                            if (orderSafetyTimer) { clearTimeout(orderSafetyTimer); orderSafetyTimer = null; }
+                            i++;
+                            orderSafetyTimer = setTimeout(playNext, 300);
+                        };
+                        try {
+                            setSpeakingUI(true);
+                            window.speechSynthesis.cancel();
+                            const u = new SpeechSynthesisUtterance(w.en);
+                            u.lang = 'en-US'; u.rate = 0.95;
+                            u.onend = stepDone;
+                            u.onerror = stepDone;
+                            window.speechSynthesis.speak(u);
+                            // Fallback if iOS WeChat drops onend/onerror
+                            orderSafetyTimer = setTimeout(stepDone, 2800);
+                        } catch (e) {
+                            stepDone();
+                        }
                     } else {
-                        const area2 = document.getElementById('orderOptionsArea');
-                        if (area2) { area2.style.pointerEvents = 'auto'; area2.style.opacity = '1'; }
-                        isOrderPlaying = false;
+                        unlockOrderUI();
                     }
                 }
                 playNext();
@@ -3732,7 +3826,7 @@ const tagNames = {
                             addEndlessTime(3);
                         } else {
                             messageBox.innerText = '✅ 正确！';
-                            setTimeout(() => {
+                            scheduleAdvance(() => {
                                 emojiIndex++;
                                 renderEmojiQuestion();
                                 if (emojiIndex < emojiWords.length) messageBox.innerText = `🖼️ 第 ${emojiIndex + 1} / ${emojiWords.length} 题`;
@@ -4367,6 +4461,7 @@ const tagNames = {
                     if (!btn) return;
                     const act = btn.dataset.action;
                     if (act === 'next-level') goToNextLevel();
+                    else if (act === 'retry-level') restartCurrentLevel(true);
                     else if (act === 'restart-game') startGame();
                     else if (act === 'replay-endless') startEndlessMode();
                     else if (act === 'go-home') resetAll(true);
@@ -4403,7 +4498,7 @@ const tagNames = {
             endlessBtn.addEventListener('click', startEndlessMode);
             nextBtn.addEventListener('click', goToNextLevel);
             pauseBtn.addEventListener('click', togglePause);
-            restartLevelBtn.addEventListener('click', restartCurrentLevel);
+            restartLevelBtn.addEventListener('click', () => restartCurrentLevel(false));
             exitGameBtn.addEventListener('click', exitGame);
 
             submitBtn.style.display = 'none';
