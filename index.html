@@ -1301,27 +1301,85 @@
         /* Level up pop + Confetti */
         .level-up-pop {
             position: fixed;
-            top: 40%;
+            top: 42%;
             left: 50%;
+            width: max-content;
+            max-width: calc(100vw - 32px);
             transform: translate(-50%, -50%);
-            background: rgba(255, 252, 254, 0.92);
-            -webkit-backdrop-filter: blur(22px);
-            backdrop-filter: blur(22px);
-            border: 1.5px solid rgba(255, 190, 218, 0.9);
-            border-radius: 28px;
-            padding: 24px 38px;
-            font-size: 1.7rem;
-            font-weight: 800;
-            color: #9e3f69;
-            line-height: 1.4;
-            box-shadow: 0 20px 60px rgba(214, 128, 166, 0.35), inset 0 1px 0 #fff;
-            animation: popIn 0.45s var(--spring), fadeOut 0.45s ease 1.3s forwards;
+            background: linear-gradient(155deg, rgba(255, 255, 255, 0.97) 0%, rgba(255, 236, 246, 0.96) 58%, rgba(255, 248, 222, 0.96) 100%);
+            -webkit-backdrop-filter: blur(24px) saturate(160%);
+            backdrop-filter: blur(24px) saturate(160%);
+            border: 1.5px solid rgba(255, 255, 255, 0.96);
+            border-radius: 30px;
+            padding: 20px 30px 18px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 9px;
+            box-shadow:
+                0 22px 54px rgba(226, 114, 164, 0.34),
+                0 4px 14px rgba(240, 180, 41, 0.16),
+                0 0 0 4px rgba(255, 210, 230, 0.45),
+                inset 0 2px 0 rgba(255, 255, 255, 1);
+            animation: popIn 0.46s var(--spring), fadeOut 0.42s ease 1.42s forwards;
             z-index: 999;
             text-align: center;
             pointer-events: none;
+            white-space: nowrap;
+        }
+        .level-up-icon {
+            font-size: 2.55rem;
+            line-height: 1;
+            margin-top: -4px;
+            filter: drop-shadow(0 6px 12px rgba(232, 108, 160, 0.25));
+            animation: trophyWiggle 0.65s var(--spring) 0.1s both;
+        }
+        .level-up-title {
+            font-size: clamp(1.38rem, 5.2vw, 1.72rem);
+            font-weight: 900;
+            letter-spacing: 0.03em;
+            line-height: 1.15;
+            white-space: nowrap;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+        .level-up-title::before,
+        .level-up-title::after {
+            content: "✨";
+            font-size: 0.82em;
+        }
+        .level-up-title-text {
+            background: linear-gradient(135deg, #d14f88 0%, #ee78a9 55%, #f09559 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            margin-right: -0.35em;
+        }
+        .level-up-stars {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            padding: 5px 16px;
+            border-radius: 999px;
+            background: linear-gradient(180deg, #fffbe2 0%, #ffefa8 100%);
+            border: 1px solid #f2d879;
+            color: #8a6200;
+            font-size: 0.98rem;
+            font-weight: 800;
+            line-height: 1.2;
+            white-space: nowrap;
+            box-shadow: 0 4px 12px rgba(240, 180, 41, 0.22), inset 0 1px 0 #fff;
+            font-variant-numeric: tabular-nums;
+        }
+        @keyframes trophyWiggle {
+            0% { transform: scale(0.4) rotate(-18deg); }
+            55% { transform: scale(1.18) rotate(8deg); }
+            100% { transform: scale(1) rotate(0deg); }
         }
         @keyframes popIn {
-            0% { transform: translate(-50%, -50%) scale(0.45); opacity: 0; }
+            0% { transform: translate(-50%, -44%) scale(0.5); opacity: 0; }
+            65% { transform: translate(-50%, -50%) scale(1.05); opacity: 1; }
             100% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
         }
         @keyframes fadeOut {
@@ -4266,12 +4324,16 @@ const tagNames = {
             }
         }
         function showLevelUp(starCount = 3, isFinal = false) {
-            launchConfetti(isFinal ? 36 : 22);
+            launchConfetti(isFinal ? 38 : 24);
             const div = document.createElement('div');
             div.className = 'level-up-pop';
-            div.innerHTML = `${isFinal ? '🎉 全部通关！' : '🎉 过关啦！'}<br>⭐ +${starCount}`;
+            div.innerHTML = `
+                <div class="level-up-icon">${isFinal ? '👑' : '🎉'}</div>
+                <div class="level-up-title"><span class="level-up-title-text">${isFinal ? '全部通关啦！' : '过关啦！'}</span></div>
+                <div class="level-up-stars">⭐ +${starCount} 颗星</div>
+            `;
             document.body.appendChild(div);
-            setTimeout(() => div.remove(), 1800);
+            setTimeout(() => div.remove(), 1900);
         }
 
         // ================================================================
