@@ -2248,6 +2248,90 @@ const tagNames = {
         let advanceTimer = null;
         let orderSafetyTimer = null;
         let orderPlaySession = 0;
+        let ttsSessionId = 0;
+        let ttsAudio = null;
+        let audioElementUnlocked = false;
+        let audioCtxUnlocked = false;
+
+        // 1-sample silent WAV to safely unlock HTMLAudioElement inside WeChat / iOS WebView on user gesture
+        const SILENT_WAV = 'data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA';
+
+        function getTTSAudio() {
+            if (!ttsAudio && typeof Audio !== 'undefined') {
+                ttsAudio = new Audio();
+                ttsAudio.preload = 'auto';
+                ttsAudio.setAttribute('playsinline', '');
+                ttsAudio.setAttribute('webkit-playsinline', '');
+                ttsAudio.setAttribute('referrerpolicy', 'no-referrer');
+            }
+            return ttsAudio;
+        }
+
+        function stopTTSAudio() {
+            ttsSessionId++;
+            if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
+            if (ttsAudio && ttsAudio.src !== SILENT_WAV) {
+                ttsAudio.onended = null;
+                ttsAudio.onerror = null;
+                try { ttsAudio.pause(); } catch (e) {}
+            }
+            if ('speechSynthesis' in window) {
+                try {
+                    // Only cancel when actually speaking/pending to avoid wedging iOS WebKit TTS
+                    if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+                        window.speechSynthesis.cancel();
+                    }
+                } catch (e) {}
+            }
+            setSpeakingUI(false);
+        }
+
+        function unlockAudio() {
+            try {
+                const ctx = getAudioCtx();
+                if (ctx) {
+                    if (ctx.state === 'suspended' || ctx.state === 'interrupted') {
+                        ctx.resume().catch(() => {});
+                    }
+                    if (!audioCtxUnlocked) {
+                        const buf = ctx.createBuffer(1, 1, 22050);
+                        const src = ctx.createBufferSource();
+                        src.buffer = buf;
+                        src.connect(ctx.destination);
+                        src.start(0);
+                        audioCtxUnlocked = true;
+                    }
+                }
+            } catch (e) {}
+
+            try {
+                const el = getTTSAudio();
+                if (el && !audioElementUnlocked) {
+                    el.muted = true;
+                    el.src = SILENT_WAV;
+                    const p = el.play();
+                    if (p && typeof p.then === 'function') {
+                        p.then(() => {
+                            el.pause();
+                            el.currentTime = 0;
+                            el.muted = false;
+                            audioElementUnlocked = true;
+                        }).catch(() => {
+                            el.muted = false;
+                        });
+                    } else {
+                        el.muted = false;
+                        audioElementUnlocked = true;
+                    }
+                }
+            } catch (e) {}
+
+            if ('speechSynthesis' in window) {
+                try {
+                    if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+                } catch (e) {}
+            }
+        }
 
         function setSpeakingUI(active) {
             document.querySelectorAll('.speaker-btn').forEach(btn => {
@@ -2256,16 +2340,12 @@ const tagNames = {
         }
 
         function clearPendingAsync() {
-            if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
             if (delayedSpeakTimer) { clearTimeout(delayedSpeakTimer); delayedSpeakTimer = null; }
             if (advanceTimer) { clearTimeout(advanceTimer); advanceTimer = null; }
             if (orderSafetyTimer) { clearTimeout(orderSafetyTimer); orderSafetyTimer = null; }
             orderPlaySession++;
             isOrderPlaying = false;
-            setSpeakingUI(false);
-            if ('speechSynthesis' in window) {
-                try { window.speechSynthesis.cancel(); } catch (e) {}
-            }
+            stopTTSAudio();
         }
 
         function scheduleAdvance(fn, delay = 400) {
@@ -2289,27 +2369,143 @@ const tagNames = {
             questionArea.appendChild(ov);
         }
 
-        function speakWord(word) {
-            if (isMuted || !('speechSynthesis' in window)) return;
-            if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
+        function buildTTSUrls(text, lang = 'en') {
+            const q = encodeURIComponent(text);
+            if (lang === 'zh') {
+                return [
+                    `https://dict.youdao.com/dictvoice?audio=${q}&le=zh`,
+                    `https://fanyi.baidu.com/gettts?lan=zh&text=${q}&spd=5&source=web`
+                ];
+            }
+            return [
+                `https://dict.youdao.com/dictvoice?audio=${q}&type=2`,
+                `https://fanyi.baidu.com/gettts?lan=en&text=${q}&spd=4&source=web`
+            ];
+        }
+
+        function speakWithWebSpeech(text, lang, mySession, onDone) {
+            if (!('speechSynthesis' in window)) {
+                setSpeakingUI(false);
+                if (onDone) onDone(false);
+                return;
+            }
             try {
-                window.speechSynthesis.cancel();
-                const u = new SpeechSynthesisUtterance(word);
-                u.lang = 'en-US';
-                u.rate = 0.95;
-                setSpeakingUI(true);
-                const done = () => {
+                if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+                if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+                    window.speechSynthesis.cancel();
+                }
+                const u = new SpeechSynthesisUtterance(text);
+                u.lang = lang === 'zh' ? 'zh-CN' : 'en-US';
+                u.rate = lang === 'zh' ? 1.15 : 0.95;
+                let finished = false;
+                const done = (ok = true) => {
+                    if (finished || mySession !== ttsSessionId) return;
+                    finished = true;
                     if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
                     setSpeakingUI(false);
+                    if (onDone) onDone(ok);
                 };
-                u.onend = done;
-                u.onerror = done;
+                u.onend = () => done(true);
+                u.onerror = () => done(false);
+                setSpeakingUI(true);
                 window.speechSynthesis.speak(u);
-                // Fallback for iOS WeChat WebView where onend occasionally doesn't fire
-                speakSafetyTimer = setTimeout(done, 2500);
+                speakSafetyTimer = setTimeout(() => done(false), 2600);
             } catch (e) {
                 setSpeakingUI(false);
+                if (onDone) onDone(false);
             }
+        }
+
+        function speakText(text, lang = 'en', onDone = null) {
+            if (isMuted) {
+                if (onDone) onDone(false);
+                return;
+            }
+            stopTTSAudio();
+            const mySession = ++ttsSessionId;
+            const el = getTTSAudio();
+            const urls = buildTTSUrls(text, lang);
+
+            if (!el) {
+                speakWithWebSpeech(text, lang, mySession, onDone);
+                return;
+            }
+
+            let idx = 0;
+            let settled = false;
+
+            const finish = (ok) => {
+                if (settled || mySession !== ttsSessionId) return;
+                settled = true;
+                if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
+                el.onended = null;
+                el.onerror = null;
+                setSpeakingUI(false);
+                if (onDone) onDone(ok);
+            };
+
+            const tryNext = () => {
+                if (settled || mySession !== ttsSessionId) return;
+                if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
+                if (idx >= urls.length) {
+                    el.onended = null;
+                    el.onerror = null;
+                    speakWithWebSpeech(text, lang, mySession, (ok) => {
+                        if (!settled && mySession === ttsSessionId) {
+                            settled = true;
+                            if (!ok && lang === 'en' && isPlaying && messageBox) {
+                                messageBox.innerText = '⚠️ 音频未播出来，点一下喇叭试试';
+                            }
+                            if (onDone) onDone(ok);
+                        }
+                    });
+                    return;
+                }
+
+                const url = urls[idx++];
+                let attemptFailed = false;
+                const failAttempt = () => {
+                    if (attemptFailed || settled || mySession !== ttsSessionId) return;
+                    attemptFailed = true;
+                    tryNext();
+                };
+                el.onended = () => finish(true);
+                el.onerror = failAttempt;
+                el.muted = false;
+                el.src = url;
+                el.load();
+                setSpeakingUI(true);
+
+                speakSafetyTimer = setTimeout(failAttempt, 3500);
+
+                try {
+                    const p = el.play();
+                    if (p && typeof p.then === 'function') {
+                        p.then(() => {
+                            if (mySession === ttsSessionId) audioElementUnlocked = true;
+                        }).catch((err) => {
+                            if (mySession !== ttsSessionId) return;
+                            if (err && err.name === 'NotAllowedError') {
+                                attemptFailed = true;
+                                finish(false);
+                                if (lang === 'en' && isPlaying && messageBox) {
+                                    messageBox.innerText = '👆 点击喇叭听发音';
+                                }
+                            } else {
+                                failAttempt();
+                            }
+                        });
+                    }
+                } catch (e) {
+                    failAttempt();
+                }
+            };
+
+            tryNext();
+        }
+
+        function speakWord(word, onDone = null) {
+            speakText(word, 'en', onDone);
         }
 
         function updateTimeBar(current, total) {
@@ -2466,6 +2662,7 @@ const tagNames = {
         function togglePause() {
             if (levelCompleted) { messageBox.innerText = '⚠️ 关卡已完成，无需暂停'; return; }
             isPaused = !isPaused;
+            if (!isPaused) unlockAudio();
             if (isPaused) {
                 clearPendingAsync();
                 pauseBtn.textContent = '▶️ 继续';
@@ -2490,6 +2687,7 @@ const tagNames = {
         // ================================================================
         function restartCurrentLevel(skipConfirm = false) {
             if (skipConfirm || confirm('🔄 重新开始本关？')) {
+                unlockAudio();
                 stopTimer();
                 isPaused = false;
                 pauseBtn.textContent = '⏸️ 暂停';
@@ -2570,6 +2768,7 @@ const tagNames = {
         // 13. 开始闯关
         // ================================================================
         function startGame() {
+            unlockAudio();
             const words = getWordsByTags(selectedTags);
             if (words.length < 5) {
                 const app = document.getElementById('app');
@@ -2908,9 +3107,11 @@ const tagNames = {
             const speakerBtn = document.getElementById('speakerBtn');
             if (speakerBtn) {
                 speakerBtn.addEventListener('click', function() {
-                    speakWord(item.en);
+                    unlockAudio();
                     messageBox.innerText = '🔊 播放中...';
-                    setTimeout(() => { messageBox.innerText = '🔊 请选择答案'; }, 500);
+                    speakWord(item.en, () => {
+                        if (isPlaying && !isPaused && !levelCompleted) messageBox.innerText = '🔊 请选择答案';
+                    });
                 });
             }
 
@@ -2938,7 +3139,7 @@ const tagNames = {
                         playWrongSound();
                         if (isEndlessMode) addEndlessTime(-5);
                         messageBox.innerText = '❌ 再听一次～';
-                        speakWord(item.en);
+                        setTimeout(() => { if (isPlaying && !isPaused && !levelCompleted) speakWord(item.en); }, 260);
                     }
                 });
             });
@@ -3390,9 +3591,11 @@ const tagNames = {
             const speakerBtn = document.getElementById('spellSpeakerBtn');
             if (speakerBtn) {
                 speakerBtn.addEventListener('click', function() {
-                    speakWord(item.en);
+                    unlockAudio();
                     messageBox.innerText = '🔊 播放中...';
-                    setTimeout(() => { messageBox.innerText = '✏️ 请拼写'; }, 500);
+                    speakWord(item.en, () => {
+                        if (isPlaying && !isPaused && !levelCompleted) messageBox.innerText = '✏️ 请拼写';
+                    });
                 });
             }
             const input = document.getElementById('spellInput');
@@ -3440,7 +3643,7 @@ const tagNames = {
                 messageBox.innerText = `❌ 正确答案是 ${item.en}`;
                 input.value = '';
                 input.focus();
-                speakWord(item.en);
+                setTimeout(() => { if (isPlaying && !isPaused && !levelCompleted) speakWord(item.en); }, 260);
             }
         }
 
@@ -3609,6 +3812,7 @@ const tagNames = {
 
             function playAll() {
                 if (!isPlaying || isPaused || levelCompleted) return;
+                unlockAudio();
                 const mySession = ++orderPlaySession;
                 if (orderSafetyTimer) { clearTimeout(orderSafetyTimer); orderSafetyTimer = null; }
                 isOrderPlaying = true;
@@ -3636,32 +3840,21 @@ const tagNames = {
                         messageBox.innerText = '🔢 请按听到的顺序点击单词';
                         return;
                     }
-                    const w = item.words[i];
-                    if (!isMuted && 'speechSynthesis' in window) {
-                        let advanced = false;
-                        const stepDone = () => {
-                            if (advanced || mySession !== orderPlaySession) return;
-                            advanced = true;
-                            if (orderSafetyTimer) { clearTimeout(orderSafetyTimer); orderSafetyTimer = null; }
-                            i++;
-                            orderSafetyTimer = setTimeout(playNext, 300);
-                        };
-                        try {
-                            setSpeakingUI(true);
-                            window.speechSynthesis.cancel();
-                            const u = new SpeechSynthesisUtterance(w.en);
-                            u.lang = 'en-US'; u.rate = 0.95;
-                            u.onend = stepDone;
-                            u.onerror = stepDone;
-                            window.speechSynthesis.speak(u);
-                            // Fallback if iOS WeChat drops onend/onerror
-                            orderSafetyTimer = setTimeout(stepDone, 2800);
-                        } catch (e) {
-                            stepDone();
-                        }
-                    } else {
+                    if (isMuted) {
                         unlockOrderUI();
+                        return;
                     }
+                    const w = item.words[i];
+                    let advanced = false;
+                    const stepDone = () => {
+                        if (advanced || mySession !== orderPlaySession) return;
+                        advanced = true;
+                        if (orderSafetyTimer) { clearTimeout(orderSafetyTimer); orderSafetyTimer = null; }
+                        i++;
+                        orderSafetyTimer = setTimeout(playNext, 320);
+                    };
+                    speakWord(w.en, stepDone);
+                    orderSafetyTimer = setTimeout(stepDone, 4000);
                 }
                 playNext();
             }
@@ -4070,6 +4263,7 @@ const tagNames = {
         // ================================================================
         function goToNextLevel() {
             if (!levelCompleted) return;
+            unlockAudio();
             if (level < 12) {
                 addStars(3);
                 showLevelUp(3, false);
@@ -4142,6 +4336,7 @@ const tagNames = {
         // 无尽模式
         // ================================================================
         function startEndlessMode() {
+            unlockAudio();
             const words = getWordsByTags(selectedTags);
             if (words.length < 5) {
                 const app = document.getElementById('app');
@@ -4354,12 +4549,10 @@ const tagNames = {
         // 30. 语音表扬
         // ================================================================
         function speakPraise() {
-            if (isMuted || !('speechSynthesis' in window)) return;
+            if (isMuted) return;
             const praises = ['太棒了', '真厉害', '你好聪明呀', '答对啦'];
             const word = praises[Math.floor(Math.random() * praises.length)];
-            const u = new SpeechSynthesisUtterance(word);
-            u.lang = 'zh-CN'; u.rate = 1.2;
-            speechSynthesis.speak(u);
+            speakText(word, 'zh');
         }
 
         // ================================================================
@@ -4371,23 +4564,36 @@ const tagNames = {
                 const AC = window.AudioContext || window.webkitAudioContext;
                 if (AC) audioCtx = new AC();
             }
-            if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume();
+            if (audioCtx && (audioCtx.state === 'suspended' || audioCtx.state === 'interrupted')) {
+                try { audioCtx.resume().catch(() => {}); } catch (e) {}
+            }
             return audioCtx;
         }
         function playTone(freq, startTime, duration, type = 'sine', volume = 0.18) {
             if (isMuted) return;
             const ctx = getAudioCtx();
             if (!ctx) return;
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            osc.type = type;
-            osc.frequency.setValueAtTime(freq, ctx.currentTime + startTime);
-            gain.gain.setValueAtTime(0, ctx.currentTime + startTime);
-            gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + startTime + 0.02);
-            gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startTime + duration);
-            osc.connect(gain); gain.connect(ctx.destination);
-            osc.start(ctx.currentTime + startTime);
-            osc.stop(ctx.currentTime + startTime + duration + 0.05);
+            const startOsc = () => {
+                try {
+                    const osc = ctx.createOscillator();
+                    const gain = ctx.createGain();
+                    osc.type = type;
+                    osc.frequency.setValueAtTime(freq, ctx.currentTime + startTime);
+                    gain.gain.setValueAtTime(0, ctx.currentTime + startTime);
+                    gain.gain.linearRampToValueAtTime(volume, ctx.currentTime + startTime + 0.02);
+                    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + startTime + duration);
+                    osc.connect(gain); gain.connect(ctx.destination);
+                    osc.start(ctx.currentTime + startTime);
+                    osc.stop(ctx.currentTime + startTime + duration + 0.05);
+                } catch (e) {}
+            };
+            if (ctx.state === 'running') {
+                startOsc();
+            } else {
+                try {
+                    ctx.resume().then(startOsc).catch(() => {});
+                } catch (e) {}
+            }
         }
         function playCorrectSound() {
             playTone(880, 0, 0.15, 'sine', 0.20);
@@ -4476,7 +4682,8 @@ const tagNames = {
                     isMuted = !isMuted;
                     soundBtn.textContent = isMuted ? '🔇' : '🔊';
                     soundBtn.classList.toggle('is-muted', isMuted);
-                    if (isMuted && 'speechSynthesis' in window) window.speechSynthesis.cancel();
+                    if (isMuted) stopTTSAudio();
+                    else unlockAudio();
                 });
             }
 
@@ -4522,6 +4729,11 @@ const tagNames = {
                         petBubbleTimer = setTimeout(() => petBubble.classList.remove('is-visible'), 2000);
                     }
                 });
+            }
+            if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+                const gestureUnlock = () => unlockAudio();
+                document.addEventListener('pointerdown', gestureUnlock, { passive: true, once: true });
+                document.addEventListener('touchstart', gestureUnlock, { passive: true, once: true });
             }
             if (endlessBest > 0 && bestRecordDisplay) {
                 bestRecordDisplay.style.display = 'block';
