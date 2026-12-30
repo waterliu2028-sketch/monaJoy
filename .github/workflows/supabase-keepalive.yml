@@ -1,0 +1,31 @@
+name: Supabase Free Keep-Alive
+
+on:
+  schedule:
+    # Run every 4 days at 03:15 UTC so Supabase Free never pauses after 7 days of inactivity
+    - cron: '15 3 */4 * *'
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Ping Supabase project
+        run: |
+          URL=$(node -e "const c=require('./memfire-config.json'); console.log((process.env.SUPABASE_URL || c.url || '').replace(/\/+$/, ''));")
+          KEY=$(node -e "const c=require('./memfire-config.json'); console.log((process.env.SUPABASE_ANON_KEY || c.anonKey || '').trim());")
+          if [ -z "$URL" ] || [ -z "$KEY" ]; then
+            echo "Supabase URL/anonKey not configured yet; skipping keep-alive ping."
+            exit 0
+          fi
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "apikey: $KEY" \
+            "$URL/auth/v1/settings")
+          echo "Keep-alive HTTP status: $STATUS"
+          test "$STATUS" -ge 200 -a "$STATUS" -lt 400
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}

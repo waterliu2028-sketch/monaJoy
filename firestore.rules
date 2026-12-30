@@ -1,0 +1,303 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - Collection /profiles/{profileId} (ID: Firestore auto-ID):
+//     ownerId: string (required, immutable, 1..128, == request.auth.uid)
+//     name: string (required, 1..24)
+//     avatar: string (required, 1..16)
+//     ageStage: string (required, enum: early|lower|upper|junior)
+//     stars: int (required, 0..1000000, initial 0)
+//     totalLearned: int (required, 0..1000000, initial 0)
+//     endlessBest: int (required, 0..100000, initial 0)
+//     bestStreak: int (required, 0..100000, initial 0)
+//     speechRate: number (required, 0.5..2.0)
+//     untimedMode: bool (required)
+//     activePet: string (required, enum: bunny|unicorn|cat|panda|fox|dino, must be in unlockedPets)
+//     unlockedPets: list<string> (required, 1..6 unique valid pet IDs, initial ['bunny'])
+//     activeTheme: string (required, enum: pink|lavender|mint|cream, must be in unlockedThemes)
+//     unlockedThemes: list<string> (required, 1..4 unique valid theme IDs, initial ['pink'])
+//     checkInDates: list<string> (required, 0..366 unique YYYY-MM-DD strings, initial [])
+//     medals: list<string> (required, 0..10 unique valid medal IDs, initial [])
+//     selectedTags: list<string> (optional for legacy docs, 1..60 unique tag strings, initial ['unit1'])
+//     currentLevel: int (optional for legacy docs, 0..12, initial 0)
+//     lastMode: string (optional for legacy docs, enum: campaign|endless|flashcard|mistake, initial 'campaign')
+//     createdAt: string (required, immutable, ISO-8601 UTC timestamp, 20..40)
+//     updatedAt: string (required, ISO-8601 UTC timestamp, 20..40)
+//
+// - Collection /wordbooks/{wordbookId} (ID: Firestore auto-ID):
+//     ownerId: string (required, immutable, 1..128, == request.auth.uid)
+//     profileId: string (required, 1..128, 'shared' or owned /profiles/{profileId})
+//     title: string (required, 1..40)
+//     icon: string (required, 1..16)
+//     words: list<map> (required, 1..150 entries of {en, zh, pos, emoji, sentence})
+//     createdAt: string (required, immutable, ISO-8601 UTC timestamp, 20..40)
+//     updatedAt: string (required, ISO-8601 UTC timestamp, 20..40)
+//
+// - Collection /mistakes/{mistakeId} (ID: '{profileId}_{slugWord}'):
+//     ownerId: string (required, immutable, 1..128, == request.auth.uid)
+//     profileId: string (required, immutable, 1..128, owned /profiles/{profileId})
+//     en: string (required, immutable, 1..80)
+//     zh: string (required, 1..80)
+//     pos: string (required, 0..24)
+//     wrongCount: int (required, 1..10000)
+//     correctStreak: int (required, 0..10)
+//     updatedAt: string (required, ISO-8601 UTC timestamp, 20..40)
+//
+// Access Matrix:
+// - /profiles/{profileId}:
+//     get, list: authenticated owner (resource.data.ownerId == request.auth.uid)
+//     create: authenticated owner (request.resource.data.ownerId == request.auth.uid, valid initial profile)
+//     update: authenticated owner (ownerId & createdAt immutable, valid schema)
+//     delete: authenticated owner
+// - /wordbooks/{wordbookId}:
+//     get, list: authenticated owner (resource.data.ownerId == request.auth.uid)
+//     create: authenticated owner (ownerId == request.auth.uid, profileId == 'shared' or owned profile)
+//     update: authenticated owner (ownerId & createdAt immutable, valid profile scope & schema)
+//     delete: authenticated owner
+// - /mistakes/{mistakeId}:
+//     get, list: authenticated owner (resource.data.ownerId == request.auth.uid)
+//     create: authenticated owner (ownerId == request.auth.uid, owned profile, mistakeId prefixed by profileId + '_')
+//     update: authenticated owner (ownerId, profileId & en immutable, valid schema)
+//     delete: authenticated owner
+// - All other paths: denied by default.
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isNonEmptyString(val, maxLen) {
+      return val is string && val.size() >= 1 && val.size() <= maxLen;
+    }
+
+    function isBoundedString(val, maxLen) {
+      return val is string && val.size() <= maxLen;
+    }
+
+    function isIsoTimestampString(val) {
+      return val is string
+        && val.size() >= 20
+        && val.size() <= 40
+        && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}[.][0-9]{3}Z$');
+    }
+
+    function isDateKeyString(val) {
+      return val is string
+        && val.size() == 10
+        && val.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$');
+    }
+
+    function isOwnedProfile(profileId) {
+      return isNonEmptyString(profileId, 128)
+        && exists(/databases/$(database)/documents/profiles/$(profileId))
+        && get(/databases/$(database)/documents/profiles/$(profileId)).data.ownerId == request.auth.uid;
+    }
+
+    function isValidWordbookScope(profileId) {
+      return profileId == 'shared' || isOwnedProfile(profileId);
+    }
+
+    function isValidMistakeId(mistakeId, profileId) {
+      return mistakeId is string
+        && mistakeId.size() > profileId.size() + 1
+        && mistakeId.size() <= 192
+        && mistakeId[0 : profileId.size() + 1] == profileId + '_';
+    }
+
+    function isValidProfile(data) {
+      return data.keys().hasAll([
+          'ownerId', 'name', 'avatar', 'ageStage',
+          'stars', 'totalLearned', 'endlessBest', 'bestStreak',
+          'speechRate', 'untimedMode',
+          'activePet', 'unlockedPets',
+          'activeTheme', 'unlockedThemes',
+          'checkInDates', 'medals',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'name', 'avatar', 'ageStage',
+          'stars', 'totalLearned', 'endlessBest', 'bestStreak',
+          'speechRate', 'untimedMode',
+          'activePet', 'unlockedPets',
+          'activeTheme', 'unlockedThemes',
+          'checkInDates', 'medals',
+          'selectedTags', 'currentLevel', 'lastMode',
+          'createdAt', 'updatedAt'
+        ])
+        && isNonEmptyString(data.ownerId, 128)
+        && isNonEmptyString(data.name, 24)
+        && isNonEmptyString(data.avatar, 16)
+        && data.ageStage in ['early', 'lower', 'upper', 'junior']
+        && data.stars is int && data.stars >= 0 && data.stars <= 1000000
+        && data.totalLearned is int && data.totalLearned >= 0 && data.totalLearned <= 1000000
+        && data.endlessBest is int && data.endlessBest >= 0 && data.endlessBest <= 100000
+        && data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 100000
+        && data.speechRate is number && data.speechRate >= 0.5 && data.speechRate <= 2.0
+        && data.untimedMode is bool
+        && data.activePet in ['bunny', 'unicorn', 'cat', 'panda', 'fox', 'dino']
+        && data.unlockedPets is list
+        && data.unlockedPets.size() >= 1
+        && data.unlockedPets.size() <= 6
+        && data.unlockedPets.toSet().size() == data.unlockedPets.size()
+        && data.unlockedPets.hasOnly(['bunny', 'unicorn', 'cat', 'panda', 'fox', 'dino'])
+        && data.activePet in data.unlockedPets
+        && data.activeTheme in ['pink', 'lavender', 'mint', 'cream']
+        && data.unlockedThemes is list
+        && data.unlockedThemes.size() >= 1
+        && data.unlockedThemes.size() <= 4
+        && data.unlockedThemes.toSet().size() == data.unlockedThemes.size()
+        && data.unlockedThemes.hasOnly(['pink', 'lavender', 'mint', 'cream'])
+        && data.activeTheme in data.unlockedThemes
+        && data.checkInDates is list
+        && data.checkInDates.size() <= 366
+        && data.checkInDates.toSet().size() == data.checkInDates.size()
+        && (data.checkInDates.size() == 0 || isDateKeyString(data.checkInDates[data.checkInDates.size() - 1]))
+        && data.medals is list
+        && data.medals.size() <= 10
+        && data.medals.toSet().size() == data.medals.size()
+        && data.medals.hasOnly([
+          'first_win', 'streak_5', 'streak_10',
+          'words_50', 'words_200',
+          'checkin_3', 'checkin_7',
+          'custom_wb', 'mistake_ok', 'endless_10'
+        ])
+        && (!('selectedTags' in data) || (
+          data.selectedTags is list
+          && data.selectedTags.size() >= 1
+          && data.selectedTags.size() <= 60
+          && data.selectedTags.toSet().size() == data.selectedTags.size()
+          && isNonEmptyString(data.selectedTags[0], 140)
+          && isNonEmptyString(data.selectedTags[data.selectedTags.size() - 1], 140)
+        ))
+        && (!('currentLevel' in data) || (
+          data.currentLevel is int && data.currentLevel >= 0 && data.currentLevel <= 12
+        ))
+        && (!('lastMode' in data) || (
+          data.lastMode in ['campaign', 'endless', 'flashcard', 'mistake']
+        ))
+        && isIsoTimestampString(data.createdAt)
+        && isIsoTimestampString(data.updatedAt);
+    }
+
+    function isValidInitialProfile(data) {
+      return data.stars == 0
+        && data.totalLearned == 0
+        && data.endlessBest == 0
+        && data.bestStreak == 0
+        && data.activePet == 'bunny'
+        && data.unlockedPets == ['bunny']
+        && data.activeTheme == 'pink'
+        && data.unlockedThemes == ['pink']
+        && data.checkInDates.size() == 0
+        && data.medals.size() == 0
+        && (!('selectedTags' in data) || data.selectedTags == ['unit1'])
+        && (!('currentLevel' in data) || data.currentLevel == 0)
+        && (!('lastMode' in data) || data.lastMode == 'campaign');
+    }
+
+    function isValidWordEntry(entry) {
+      return entry is map
+        && entry.keys().hasAll(['en', 'zh', 'pos', 'emoji', 'sentence'])
+        && entry.keys().hasOnly(['en', 'zh', 'pos', 'emoji', 'sentence'])
+        && isNonEmptyString(entry.en, 80)
+        && isNonEmptyString(entry.zh, 80)
+        && isBoundedString(entry.pos, 24)
+        && isBoundedString(entry.emoji, 16)
+        && isBoundedString(entry.sentence, 160);
+    }
+
+    function isValidWordbook(data) {
+      return data.keys().hasAll(['ownerId', 'profileId', 'title', 'icon', 'words', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'profileId', 'title', 'icon', 'words', 'createdAt', 'updatedAt'])
+        && isNonEmptyString(data.ownerId, 128)
+        && isNonEmptyString(data.profileId, 128)
+        && isNonEmptyString(data.title, 40)
+        && isNonEmptyString(data.icon, 16)
+        && data.words is list
+        && data.words.size() >= 1
+        && data.words.size() <= 150
+        && isValidWordEntry(data.words[0])
+        && isValidWordEntry(data.words[data.words.size() - 1])
+        && isIsoTimestampString(data.createdAt)
+        && isIsoTimestampString(data.updatedAt);
+    }
+
+    function isValidMistake(data) {
+      return data.keys().hasAll(['ownerId', 'profileId', 'en', 'zh', 'pos', 'wrongCount', 'correctStreak', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'profileId', 'en', 'zh', 'pos', 'wrongCount', 'correctStreak', 'updatedAt'])
+        && isNonEmptyString(data.ownerId, 128)
+        && isNonEmptyString(data.profileId, 128)
+        && isNonEmptyString(data.en, 80)
+        && isNonEmptyString(data.zh, 80)
+        && isBoundedString(data.pos, 24)
+        && data.wrongCount is int && data.wrongCount >= 1 && data.wrongCount <= 10000
+        && data.correctStreak is int && data.correctStreak >= 0 && data.correctStreak <= 10
+        && isIsoTimestampString(data.updatedAt);
+    }
+
+    match /profiles/{profileId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidProfile(request.resource.data)
+        && isValidInitialProfile(request.resource.data);
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidProfile(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /wordbooks/{wordbookId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidWordbook(request.resource.data)
+        && isValidWordbookScope(request.resource.data.profileId);
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidWordbook(request.resource.data)
+        && isValidWordbookScope(request.resource.data.profileId)
+        && areImmutableFieldsUnchanged(['ownerId', 'createdAt']);
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /mistakes/{mistakeId} {
+      allow get, list: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidMistake(request.resource.data)
+        && isOwnedProfile(request.resource.data.profileId)
+        && isValidMistakeId(mistakeId, request.resource.data.profileId);
+
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && isValidMistake(request.resource.data)
+        && areImmutableFieldsUnchanged(['ownerId', 'profileId', 'en']);
+
+      allow delete: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

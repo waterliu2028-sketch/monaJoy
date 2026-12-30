@@ -1,0 +1,243 @@
+{
+  "entities": {
+    "ChildProfile": {
+      "title": "Child Profile",
+      "description": "An isolated learning profile for a child under a parent's account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID who owns this child profile.",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the child.",
+          "maxLength": 24
+        },
+        "avatar": {
+          "type": "string",
+          "description": "Emoji avatar for the child profile.",
+          "maxLength": 16
+        },
+        "ageStage": {
+          "type": "string",
+          "description": "Learning stage preset: early, lower, upper, or junior.",
+          "pattern": "^(early|lower|upper|junior)$"
+        },
+        "stars": {
+          "type": "integer",
+          "description": "Current star currency balance earned by this child."
+        },
+        "totalLearned": {
+          "type": "integer",
+          "description": "Cumulative words answered correctly by this child."
+        },
+        "endlessBest": {
+          "type": "integer",
+          "description": "Highest endless mode score achieved by this child."
+        },
+        "bestStreak": {
+          "type": "integer",
+          "description": "Longest consecutive correct answer streak."
+        },
+        "speechRate": {
+          "type": "number",
+          "description": "Preferred English pronunciation playback speed (0.7 to 1.4)."
+        },
+        "untimedMode": {
+          "type": "boolean",
+          "description": "Whether relaxed untimed practice mode is enabled."
+        },
+        "activePet": {
+          "type": "string",
+          "description": "Equipped companion pet ID.",
+          "maxLength": 24
+        },
+        "unlockedPets": {
+          "type": "array",
+          "description": "List of unlocked companion pet IDs."
+        },
+        "activeTheme": {
+          "type": "string",
+          "description": "Equipped pastel theme ID: pink, lavender, mint, or cream.",
+          "pattern": "^(pink|lavender|mint|cream)$"
+        },
+        "unlockedThemes": {
+          "type": "array",
+          "description": "List of unlocked theme IDs."
+        },
+        "checkInDates": {
+          "type": "array",
+          "description": "List of YYYY-MM-DD dates when this child practiced."
+        },
+        "medals": {
+          "type": "array",
+          "description": "List of unlocked achievement medal IDs."
+        },
+        "selectedTags": {
+          "type": "array",
+          "description": "Per-child selected built-in unit tags and custom:<wordbookId> tags."
+        },
+        "currentLevel": {
+          "type": "integer",
+          "description": "Saved current campaign level (0 for brand-new profile, 1..12 for active progress)."
+        },
+        "lastMode": {
+          "type": "string",
+          "description": "Last learning mode used by this child: campaign, endless, flashcard, or mistake.",
+          "pattern": "^(campaign|endless|flashcard|mistake)$"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp when profile was created.",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp when profile was last updated.",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "avatar",
+        "ageStage",
+        "stars",
+        "totalLearned",
+        "endlessBest",
+        "bestStreak",
+        "speechRate",
+        "untimedMode",
+        "activePet",
+        "unlockedPets",
+        "activeTheme",
+        "unlockedThemes",
+        "checkInDates",
+        "medals",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Wordbook": {
+      "title": "Custom Wordbook",
+      "description": "User-created vocabulary unit scoped to a child profile or shared across the family account.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID who owns this wordbook.",
+          "maxLength": 128
+        },
+        "profileId": {
+          "type": "string",
+          "description": "Child profile ID or 'shared' for all profiles in the account.",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the custom vocabulary unit.",
+          "maxLength": 40
+        },
+        "icon": {
+          "type": "string",
+          "description": "Emoji icon for the custom unit.",
+          "maxLength": 16
+        },
+        "words": {
+          "type": "array",
+          "description": "List of word objects ({ en, zh, pos, emoji, sentence })."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "ISO timestamp when wordbook was created.",
+          "maxLength": 40
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp when wordbook was last updated.",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "ownerId",
+        "profileId",
+        "title",
+        "icon",
+        "words",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MistakeRecord": {
+      "title": "Mistake Record",
+      "description": "A missed word tracked for spaced review per child profile.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Authenticated user UID who owns this mistake record.",
+          "maxLength": 128
+        },
+        "profileId": {
+          "type": "string",
+          "description": "Child profile ID to isolate mistakes per child.",
+          "maxLength": 128
+        },
+        "en": {
+          "type": "string",
+          "description": "English word or phrase.",
+          "maxLength": 80
+        },
+        "zh": {
+          "type": "string",
+          "description": "Chinese meaning.",
+          "maxLength": 80
+        },
+        "pos": {
+          "type": "string",
+          "description": "Optional part of speech.",
+          "maxLength": 24
+        },
+        "wrongCount": {
+          "type": "integer",
+          "description": "Total number of times missed."
+        },
+        "correctStreak": {
+          "type": "integer",
+          "description": "Consecutive correct answers during review; mastered at 2."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "ISO timestamp of last mistake or review.",
+          "maxLength": 40
+        }
+      },
+      "required": [
+        "ownerId",
+        "profileId",
+        "en",
+        "zh",
+        "pos",
+        "wrongCount",
+        "correctStreak",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/profiles/{profileId}": {
+      "schema": "ChildProfile",
+      "description": "Per-child learning profiles owned by an authenticated user."
+    },
+    "/wordbooks/{wordbookId}": {
+      "schema": "Wordbook",
+      "description": "Custom vocabulary units owned by an authenticated user."
+    },
+    "/mistakes/{mistakeId}": {
+      "schema": "MistakeRecord",
+      "description": "Smart mistake notebook entries isolated per child profile."
+    }
+  }
+}

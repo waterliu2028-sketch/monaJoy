@@ -1,0 +1,21 @@
+{
+  "name": "monajoy",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:cn": "VITE_BACKEND=supabase BUILD_OUT_DIR=dist-cn vite build",
+    "build:edgeone": "VITE_BACKEND=supabase VITE_USE_PROXY=true BUILD_OUT_DIR=dist-cn vite build",
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  },
+  "devDependencies": {
+    "@supabase/supabase-js": "^2.121.0",
+    "firebase": "^11.6.1",
+    "vite": "^6.2.0"
+  }
+}
