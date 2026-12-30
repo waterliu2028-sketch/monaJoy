@@ -2271,6 +2271,7 @@ const tagNames = {
             ttsSessionId++;
             if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
             if (ttsAudio && ttsAudio.src !== SILENT_WAV) {
+                ttsAudio.onplaying = null;
                 ttsAudio.onended = null;
                 ttsAudio.onerror = null;
                 try { ttsAudio.pause(); } catch (e) {}
@@ -2438,6 +2439,7 @@ const tagNames = {
                 if (settled || mySession !== ttsSessionId) return;
                 settled = true;
                 if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
+                el.onplaying = null;
                 el.onended = null;
                 el.onerror = null;
                 setSpeakingUI(false);
@@ -2469,6 +2471,12 @@ const tagNames = {
                     attemptFailed = true;
                     tryNext();
                 };
+                el.onplaying = () => {
+                    if (settled || mySession !== ttsSessionId) return;
+                    if (speakSafetyTimer) { clearTimeout(speakSafetyTimer); speakSafetyTimer = null; }
+                    // Once audio actually starts playing, give long phrases plenty of room
+                    speakSafetyTimer = setTimeout(() => finish(true), 6000);
+                };
                 el.onended = () => finish(true);
                 el.onerror = failAttempt;
                 el.muted = false;
@@ -2476,7 +2484,8 @@ const tagNames = {
                 el.load();
                 setSpeakingUI(true);
 
-                speakSafetyTimer = setTimeout(failAttempt, 3500);
+                // Wait up to 2.5s for playback to begin before falling back
+                speakSafetyTimer = setTimeout(failAttempt, 2500);
 
                 try {
                     const p = el.play();
