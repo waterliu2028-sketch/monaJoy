@@ -1470,6 +1470,341 @@
                 transition-duration: 0.01ms !important;
             }
         }
+
+        /* ================================================================
+           Single-Screen Zero-Scroll App Shell Overrides
+           ================================================================ */
+        html, body {
+            height: 100dvh;
+            max-height: 100dvh;
+            overflow: hidden;
+        }
+        body {
+            padding:
+                max(10px, env(safe-area-inset-top))
+                max(10px, env(safe-area-inset-right))
+                max(10px, env(safe-area-inset-bottom))
+                max(10px, env(safe-area-inset-left));
+            align-items: center;
+            justify-content: center;
+        }
+
+        .game-container {
+            width: 100%;
+            max-width: 680px;
+            max-height: 100%;
+            display: flex;
+            flex-direction: column;
+            padding: 16px 18px 14px;
+            border-radius: 28px;
+        }
+        .game-container.is-playing {
+            height: min(740px, 100%);
+        }
+        .game-container::before { font-size: 20px; top: -11px; left: 16px; }
+        .game-container::after { display: none; }
+
+        .app-header {
+            flex-shrink: 0;
+            grid-template-columns: 38px 1fr 38px;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+        .app-title-wrap {
+            flex-direction: row;
+            flex-wrap: wrap;
+            justify-content: center;
+            align-items: center;
+            gap: 6px 8px;
+        }
+        h1 {
+            font-size: clamp(1.06rem, 3.8vw, 1.42rem);
+            gap: 5px;
+            margin: 0;
+        }
+        #unitDisplay {
+            font-size: 0.72rem;
+            padding: 2px 9px;
+        }
+        .icon-circle-btn {
+            width: 36px;
+            height: 36px;
+            font-size: 1rem;
+        }
+
+        .pet-anchor {
+            position: relative;
+            width: 36px;
+            height: 36px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        .pet-anchor .pet {
+            position: static;
+            width: 36px;
+            height: 36px;
+            font-size: 1.35rem;
+            box-shadow: 0 4px 12px rgba(214, 128, 166, 0.22), inset 0 1px 0 #fff;
+            animation: bouncePet 3.2s ease-in-out infinite;
+        }
+        .pet-anchor .pet-bubble {
+            position: absolute;
+            top: calc(100% + 8px);
+            left: 0;
+            z-index: 200;
+            border-radius: 4px 14px 14px 14px;
+            padding: 6px 12px;
+            font-size: 0.82rem;
+            transform: translateY(-4px) scale(0.88);
+            pointer-events: none;
+        }
+        .pet-anchor .pet-bubble.is-visible {
+            transform: translateY(0) scale(1);
+        }
+
+        .best-record-badge {
+            flex-shrink: 0;
+            margin: 0 auto 8px;
+            padding: 4px 12px;
+            font-size: 0.78rem;
+        }
+
+        .game-container:not(.is-playing) #hudBar,
+        .game-container:not(.is-playing) #questionArea,
+        .game-container:not(.is-playing) #playControls,
+        .game-container:not(.is-playing) #messageBox {
+            display: none !important;
+        }
+        .game-container:not(.is-playing).has-home-msg #messageBox {
+            display: flex !important;
+            margin: 0 0 8px;
+        }
+
+        .tag-selector {
+            flex: 0 1 auto;
+            overflow-y: auto;
+            margin-bottom: 0;
+            padding: 14px 14px 12px;
+            gap: 12px;
+        }
+        .tag-head-left {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .tag-count-pill {
+            background: var(--gold-bg);
+            border: 1px solid var(--gold-border);
+            color: var(--gold-ink);
+            border-radius: var(--radius-pill);
+            padding: 2px 9px;
+            font-size: 0.76rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+        }
+        .home-cta-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            padding-top: 2px;
+        }
+        .home-cta-row .action-button {
+            width: 100%;
+            min-height: 48px;
+            padding: 10px 14px;
+            font-size: 0.98rem;
+        }
+
+        .message-box {
+            flex-shrink: 0;
+            min-height: 30px;
+            padding: 5px 12px;
+            margin: 0 0 7px;
+            border-radius: 12px;
+            font-size: 0.82rem;
+            line-height: 1.25;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .level-progress {
+            flex-shrink: 0;
+            grid-template-columns: auto 1fr auto auto !important;
+            gap: 6px !important;
+            padding: 6px 8px 10px !important;
+            margin-bottom: 7px !important;
+            border-radius: 15px !important;
+        }
+        .hud-pill {
+            font-size: 0.76rem !important;
+            padding: 4px 8px !important;
+            min-width: 0 !important;
+        }
+        .level-progress .timer { font-size: 0.8rem !important; min-width: 56px !important; }
+        #starDisplay { min-width: 46px !important; }
+
+        .question-area {
+            flex: 1 1 auto;
+            min-height: 0 !important;
+            margin: 0 !important;
+            padding: 12px 10px !important;
+            border-radius: 20px !important;
+            overflow-y: auto;
+            overflow-x: hidden;
+            -webkit-overflow-scrolling: touch;
+            justify-content: center;
+        }
+        .q-stage {
+            height: 100%;
+            justify-content: center;
+        }
+
+        .pair-header {
+            flex-shrink: 0;
+            gap: 8px;
+            margin-bottom: 6px;
+        }
+        .pair-header span {
+            font-size: 0.76rem;
+            padding: 3px 8px;
+        }
+        .word-pair-grid {
+            gap: 6px 8px !important;
+        }
+        .word-pair-item {
+            min-height: 43px !important;
+            padding: 4px 7px !important;
+            border-radius: 12px !important;
+            font-size: clamp(0.78rem, 2.75vw, 0.96rem) !important;
+            line-height: 1.16 !important;
+        }
+        .word-pair-item.type-en { gap: 1px; }
+        .pair-pos { font-size: 0.68em; }
+        .word-pair-item.matched::after { top: 2px; right: 5px; font-size: 0.68rem; }
+
+        .pair-complete-overlay {
+            position: absolute;
+            inset: 0;
+            z-index: 40;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 250, 253, 0.68);
+            -webkit-backdrop-filter: blur(10px);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            animation: fadeIn 0.25s ease;
+        }
+        .pair-complete-card {
+            background: rgba(255, 255, 255, 0.96);
+            border: 1.5px solid rgba(255, 190, 218, 0.9);
+            border-radius: 24px;
+            padding: 20px 26px;
+            box-shadow: 0 18px 40px rgba(214, 128, 166, 0.28);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+            text-align: center;
+            animation: popBounce 0.4s var(--spring);
+        }
+
+        .stage-cta-btn {
+            margin-top: 6px;
+            min-height: 48px;
+            padding: 11px 30px;
+            font-size: 1.04rem;
+            box-shadow: 0 10px 24px rgba(46, 184, 134, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+        }
+        .stage-cta-row {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+            justify-content: center;
+            margin-top: 8px;
+        }
+        .input-action-row {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            width: min(360px, 100%);
+        }
+        .input-action-row .fill-input,
+        .input-action-row .spell-input {
+            flex: 1 1 auto;
+            width: auto;
+            min-width: 0;
+            min-height: 48px;
+            padding: 10px 14px;
+            font-size: clamp(1rem, 3.8vw, 1.28rem);
+        }
+        .inline-submit-btn {
+            flex: 0 0 auto;
+            min-height: 48px;
+            padding: 10px 18px;
+            font-size: 0.94rem;
+            white-space: nowrap;
+        }
+
+        .choice-option { min-height: 48px; padding: 10px 14px; }
+        .speaker-btn { width: 72px; height: 72px; font-size: 2.1rem; margin-bottom: 10px; }
+        .emoji-hero { width: 88px; height: 88px; font-size: 3.3rem; margin-bottom: 12px; }
+        .q-progress-wrap { margin-top: 10px; }
+
+        .actions-secondary {
+            flex-shrink: 0;
+            display: flex;
+            justify-content: center;
+            gap: 8px;
+            margin-top: 8px;
+            padding-top: 8px;
+            border-top: 1px solid rgba(235, 194, 214, 0.38);
+        }
+        .actions-secondary .action-button {
+            flex: 1 1 0;
+            max-width: 140px;
+            min-height: 36px;
+            padding: 6px 10px;
+            font-size: 0.84rem;
+        }
+
+        @media (max-width: 560px) {
+            body {
+                padding:
+                    max(8px, env(safe-area-inset-top))
+                    max(8px, env(safe-area-inset-right))
+                    max(8px, env(safe-area-inset-bottom))
+                    max(8px, env(safe-area-inset-left));
+                justify-content: center;
+                align-items: center;
+            }
+            .game-container {
+                padding: 12px 12px 10px;
+                border-radius: 24px;
+            }
+            .game-container.is-playing {
+                height: 100%;
+            }
+            .app-title-wrap { gap: 2px 6px; }
+            .tag-selector .tag-checkbox { min-height: 38px; padding: 6px 8px; font-size: 0.84rem; }
+            .question-area { padding: 10px 8px !important; border-radius: 18px !important; }
+            .level-progress .status-badge { justify-self: center; }
+            .q-prompt { margin-bottom: 10px; font-size: 1.08rem; }
+            .judge-word-card { padding: 14px 20px; margin: 4px 0 14px; }
+            .puzzle-area .puzzle-build { padding: 8px; min-height: 50px; margin: 6px 0 8px; }
+            .puzzle-area .puzzle-letters { padding: 8px; min-height: 52px; gap: 6px; }
+            .puzzle-letter { min-width: 35px; min-height: 37px; padding: 4px 9px; font-size: 1rem; border-radius: 11px; }
+        }
+        @media (max-height: 700px) {
+            .word-pair-item { min-height: 40px !important; padding: 3px 6px !important; }
+            .word-pair-grid { gap: 5px 6px !important; }
+            .speaker-btn { width: 64px; height: 64px; font-size: 1.9rem; margin-bottom: 8px; }
+            .emoji-hero { width: 78px; height: 78px; font-size: 2.9rem; margin-bottom: 10px; }
+        }
+
     </style>
 </head>
 <body>
@@ -1478,10 +1813,13 @@
 
     <div class="game-container" id="app">
         <header class="app-header">
-            <div class="header-spacer"></div>
+            <div class="pet-anchor">
+                <div class="pet" id="pet" title="点我打气" role="button" aria-label="点小兔打气">🐰</div>
+                <div class="pet-bubble" id="petBubble"></div>
+            </div>
             <div class="app-title-wrap">
-                <h1>🦄 <span class="title-text">沫沫的彩虹单词乐园</span></h1>
-                <span id="unitDisplay">📚 词库</span>
+                <h1>🦄 <span class="title-text">沫沫单词乐园</span></h1>
+                <span id="unitDisplay">📚 请选择词库</span>
             </div>
             <button class="icon-circle-btn" id="soundToggleBtn" type="button" title="切换声音" aria-label="切换声音">🔊</button>
         </header>
@@ -1490,18 +1828,22 @@
 
         <section class="tag-selector" id="tagSelector">
             <div class="tag-selector-head">
-                <label>📂 选择词库</label>
+                <div class="tag-head-left">
+                    <label>📂 选择词库</label>
+                    <span class="tag-count-pill" id="tagCountPill">14 词</span>
+                </div>
                 <button class="mini-pill-btn" id="selectAllTagsBtn" type="button">全选</button>
             </div>
             <div class="tag-group" id="tagGroup"></div>
-            <div class="tag-selector-foot">
-                <button class="apply-btn" id="applyTagBtn" type="button">✅ 选词完成</button>
+            <div class="home-cta-row">
+                <button class="action-button green" id="startGameBtn" type="button">🚀 闯关模式</button>
+                <button class="action-button" id="endlessBtn" type="button">♾️ 无尽模式</button>
             </div>
         </section>
 
-        <div id="messageBox" class="message-box">🌸 选择词库，点击「选词完成」开始</div>
+        <div id="messageBox" class="message-box">🌸 选好单元直接开始吧</div>
 
-        <div class="level-progress">
+        <div class="level-progress" id="hudBar">
             <span class="hud-pill level" id="levelDisplay">第 1 关</span>
             <span class="hud-pill status-badge" id="statusBadge">🧩 配对</span>
             <span class="hud-pill timer" id="timerDisplay">⏳ 35s</span>
@@ -1509,31 +1851,20 @@
             <div class="hud-time-track"><div class="hud-time-fill" id="hudTimeFill"></div></div>
         </div>
 
-        <main class="question-area" id="questionArea">
-            <div class="welcome-card">
-                <div class="welcome-emoji">🦄</div>
-                <div class="welcome-title">欢迎来到彩虹单词乐园</div>
-                <div class="welcome-sub">先在上方勾选单元，点击「选词完成」就能开玩啦</div>
-            </div>
-        </main>
+        <main class="question-area" id="questionArea"></main>
 
-        <div class="actions-primary">
-            <button class="action-button green" id="startGameBtn" style="display: none;">🚀 闯关模式</button>
-            <button class="action-button" id="endlessBtn" style="display: none;">♾️ 无尽模式</button>
-            <button class="action-button" id="submitBtn" style="display: none;">✅ 确认</button>
-            <button class="action-button green" id="nextLevelBtn" style="display: none;">➡️ 下一关</button>
+        <div class="actions-secondary" id="playControls">
+            <button class="action-button secondary" id="pauseBtn" type="button" style="display: none;">⏸️ 暂停</button>
+            <button class="action-button secondary" id="restartLevelBtn" type="button">🔄 重玩</button>
+            <button class="action-button warning" id="exitGameBtn" type="button">🚪 退出</button>
         </div>
 
-        <div class="actions-secondary">
-            <button class="action-button secondary" id="pauseBtn" style="display: none;">⏸️ 暂停</button>
-            <button class="action-button secondary" id="restartLevelBtn">🔄 重玩本关</button>
-            <button class="action-button warning" id="exitGameBtn">🚪 退出</button>
+        <!-- Hidden legacy buttons kept to preserve script references safely -->
+        <div style="display:none;" aria-hidden="true">
+            <button id="applyTagBtn" type="button"></button>
+            <button id="submitBtn" type="button"></button>
+            <button id="nextLevelBtn" type="button"></button>
         </div>
-    </div>
-
-    <div class="pet-wrap">
-        <div class="pet-bubble" id="petBubble"></div>
-        <div class="pet" id="pet" title="点我打气">🐰</div>
     </div>
 
     <script>
@@ -1892,8 +2223,36 @@ const tagNames = {
             return `<div class="q-progress-wrap"><div class="q-progress-bar"><div class="q-progress-fill" style="width:${pct}%"></div></div><div class="q-progress-text">${curr} / ${total}</div></div>`;
         }
 
-        function renderCompleteHtml(title, sub = '点击下方「下一关」继续冒险吧') {
-            return `<div class="q-complete"><div class="q-complete-icon">🎉</div><div class="q-complete-title">${title}</div><div class="q-complete-sub">${sub}</div></div>`;
+        function renderCompleteHtml(title, sub = '太棒啦！休息一下还是继续闯关？', btnLabel = '➡️ 下一关') {
+            return `<div class="q-complete"><div class="q-complete-icon">🎉</div><div class="q-complete-title">${title}</div><div class="q-complete-sub">${sub}</div><button class="action-button green stage-cta-btn" type="button" data-action="next-level">${btnLabel}</button></div>`;
+        }
+
+        function setHomeMode(isHome) {
+            const app = document.getElementById('app');
+            if (app) {
+                app.classList.toggle('is-playing', !isHome);
+                if (!isHome) app.classList.remove('has-home-msg');
+            }
+        }
+
+        function refreshTagCountUI() {
+            const words = getWordsByTags(selectedTags);
+            const pill = document.getElementById('tagCountPill');
+            if (pill) pill.textContent = `${words.length} 词`;
+            if (unitDisplay) {
+                if (selectedTags.length === 0) unitDisplay.innerText = '📚 请选择词库';
+                else if (selectedTags.length === allTags.length) unitDisplay.innerText = `📚 全部 ${selectedTags.length} 个单元`;
+                else if (selectedTags.length > 3) unitDisplay.innerText = `📚 已选 ${selectedTags.length} 个单元`;
+                else unitDisplay.innerText = `📚 ${selectedTags.map(t => tagNames[t] || t).join(' + ')}`;
+            }
+            const app = document.getElementById('app');
+            if (app && !app.classList.contains('is-playing')) {
+                const startB = document.getElementById('startGameBtn');
+                const endB = document.getElementById('endlessBtn');
+                const disabled = words.length < 5;
+                if (startB) startB.disabled = disabled;
+                if (endB) endB.disabled = disabled;
+            }
         }
 
         function launchConfetti(count = 24) {
@@ -1947,6 +2306,7 @@ const tagNames = {
                     }
                     label.classList.toggle('active', this.checked);
                     updateSelectAllLabel();
+                    refreshTagCountUI();
                 });
                 const span = document.createElement('span');
                 span.textContent = tagNames[tag] || tag;
@@ -2033,8 +2393,8 @@ const tagNames = {
         // ================================================================
         // 11. 清除重置
         // ================================================================
-        function resetAll() {
-            if (confirm('清除所有记录，重新开始？')) {
+        function resetAll(skipConfirm = false) {
+            if (skipConfirm || confirm('确定返回选词页面吗？当前关卡进度会重置噢')) {
                 stopTimer();
                 isPaused = false;
                 pauseBtn.textContent = '⏸️ 暂停';
@@ -2050,8 +2410,8 @@ const tagNames = {
                 updateSelectAllLabel();
                 statusBadge.innerText = '🧩 配对';
                 messageBox.innerText = '🌸 已重置，重新选择词库';
-                startBtn.style.display = 'none';
-                endlessBtn.style.display = 'none';
+                startBtn.style.display = '';
+                endlessBtn.style.display = '';
                 submitBtn.style.display = 'none';
                 nextBtn.style.display = 'none';
                 pauseBtn.style.display = 'none';
@@ -2068,6 +2428,12 @@ const tagNames = {
                 restartLevelBtn.style.display = 'inline-block';
                 const tagSelector = document.getElementById('tagSelector');
                 if (tagSelector) tagSelector.style.display = 'flex';
+                setHomeMode(true);
+                refreshTagCountUI();
+                if (endlessBest > 0 && bestRecordDisplay) {
+                    bestRecordDisplay.style.display = 'block';
+                    bestRecordDisplay.innerText = `🏆 最高纪录：答对 ${endlessBest} 题`;
+                }
             }
         }
 
@@ -2088,14 +2454,21 @@ const tagNames = {
         // 13. 开始闯关
         // ================================================================
         function startGame() {
-            const tagSelector = document.getElementById('tagSelector');
-            if (tagSelector) tagSelector.style.display = 'none';
             const words = getWordsByTags(selectedTags);
             if (words.length < 5) {
+                const app = document.getElementById('app');
+                if (app) app.classList.add('has-home-msg');
                 messageBox.innerText = `⚠️ 选中的词库只有 ${words.length} 个词，至少需要5个`;
                 return;
             }
+            const tagSelector = document.getElementById('tagSelector');
+            if (tagSelector) tagSelector.style.display = 'none';
+            setHomeMode(false);
+            bestRecordDisplay.style.display = 'none';
             isEndlessMode = false;
+            stars = 0;
+            const starEl = document.getElementById('starDisplay');
+            if (starEl) starEl.innerText = '⭐ 0';
             gameWords = pickRandomWords(words, 20);
             level = 1;
             levelCompleted = false;
@@ -2103,12 +2476,10 @@ const tagNames = {
             isPaused = false;
             pauseBtn.textContent = '⏸️ 暂停';
             unitDisplay.innerText = formatUnitLabel(selectedTags, gameWords.length);
-            startBtn.style.display = 'none';
-            endlessBtn.style.display = 'none';
-            submitBtn.style.display = 'inline-block';
+            submitBtn.style.display = 'none';
             nextBtn.style.display = 'none';
-            pauseBtn.style.display = 'inline-block';
-            restartLevelBtn.style.display = 'inline-block';
+            pauseBtn.style.display = 'inline-flex';
+            restartLevelBtn.style.display = 'inline-flex';
             loadLevel();
             messageBox.innerText = `🎮 开始挑战！本轮 ${gameWords.length} 词 · 共 12 关`;
         }
@@ -2245,8 +2616,11 @@ const tagNames = {
                         return;
                     }
                     playCorrectSound();
-                    messageBox.innerText = '🎉 配对完成！点"下一关"继续吧～';
-                    nextBtn.style.display = 'inline-block';
+                    messageBox.innerText = '🎉 配对完成！点击「下一关」继续';
+                    const ov = document.createElement('div');
+                    ov.className = 'pair-complete-overlay';
+                    ov.innerHTML = `<div class="pair-complete-card"><div class="q-complete-icon">🎉</div><div class="q-complete-title">配对完成！</div><div class="q-complete-sub">全部 ${pairWords.length} 对单词都答对啦</div><button class="action-button green stage-cta-btn" type="button" data-action="next-level">➡️ 下一关</button></div>`;
+                    questionArea.appendChild(ov);
                 } else {
                     if (isEndlessMode) addEndlessTime(3, true);
                     playCorrectSound();
@@ -2474,7 +2848,7 @@ const tagNames = {
                 }
                 levelCompleted = true; isPlaying = false;
                 messageBox.innerText = '⚠️ 没有合适的单词，跳过此关';
-                nextBtn.style.display = 'inline-block';
+                questionArea.innerHTML = renderCompleteHtml('本关跳过', '所选词库没有合适单词，直接前往下一关吧', '➡️ 下一关');
                 return;
             }
             messageBox.innerText = `✏️ 填字母 ${fillLetterWords.length} 题，加油！`;
@@ -2606,7 +2980,7 @@ const tagNames = {
                 }
                 levelCompleted = true; isPlaying = false;
                 messageBox.innerText = '⚠️ 没有合适的单词，跳过此关';
-                nextBtn.style.display = 'inline-block';
+                questionArea.innerHTML = renderCompleteHtml('本关跳过', '所选词库没有合适单词，直接前往下一关吧', '➡️ 下一关');
                 return;
             }
             messageBox.innerText = `🧩 单词拼图 ${puzzleWords.length} 题，加油！`;
@@ -2754,7 +3128,7 @@ const tagNames = {
                 return;
             }
             const item = fillWords[fillIndex];
-            let html = `<div class="q-stage fill-input-area"><div class="fill-word">${item.zh}</div><input class="fill-input" id="fillInput" placeholder="输入英文..." autocomplete="off" spellcheck="false" /><div class="q-subprompt" style="margin:0;">✏️ 输入英文后点「确认」或按回车</div>${renderProgressHtml(fillIndex + 1, fillWords.length)}</div>`;
+            let html = `<div class="q-stage fill-input-area"><div class="fill-word">${item.zh}</div><div class="input-action-row"><input class="fill-input" id="fillInput" placeholder="输入英文..." autocomplete="off" spellcheck="false" /><button class="action-button inline-submit-btn" type="button" data-action="submit-fill">确认</button></div>${renderProgressHtml(fillIndex + 1, fillWords.length)}</div>`;
             questionArea.innerHTML = html;
             const input = document.getElementById('fillInput');
             if (input) {
@@ -2762,7 +3136,7 @@ const tagNames = {
                 input.addEventListener('keydown', function(e) { if (e.key === 'Enter') handleFillSubmit(); });
             }
             submitBtn.onclick = handleFillSubmit;
-            submitBtn.style.display = 'inline-block';
+            submitBtn.style.display = 'none';
         }
 
         function handleFillSubmit() {
@@ -2891,7 +3265,7 @@ const tagNames = {
                 return;
             }
             const item = spellWords[spellIndex];
-            let html = `<div class="q-stage spell-area"><div class="speaker-btn" id="spellSpeakerBtn" title="重播发音">🔊</div><div class="spell-hint">🎧 听发音，拼出正确的单词</div><input class="spell-input" id="spellInput" placeholder="输入拼写..." autocomplete="off" spellcheck="false" />${renderProgressHtml(spellIndex + 1, spellWords.length)}</div>`;
+            let html = `<div class="q-stage spell-area"><div class="speaker-btn" id="spellSpeakerBtn" title="重播发音">🔊</div><div class="spell-hint">🎧 听发音，拼出正确的单词</div><div class="input-action-row"><input class="spell-input" id="spellInput" placeholder="输入拼写..." autocomplete="off" spellcheck="false" /><button class="action-button inline-submit-btn" type="button" data-action="submit-spell">确认</button></div>${renderProgressHtml(spellIndex + 1, spellWords.length)}</div>`;
             questionArea.innerHTML = html;
             const speakerBtn = document.getElementById('spellSpeakerBtn');
             if (speakerBtn) {
@@ -2907,7 +3281,7 @@ const tagNames = {
                 input.addEventListener('keydown', function(e) { if (e.key === 'Enter') handleSpellSubmit(); });
             }
             submitBtn.onclick = handleSpellSubmit;
-            submitBtn.style.display = 'inline-block';
+            submitBtn.style.display = 'none';
             setTimeout(() => {
                 speakWord(item.en);
                 setTimeout(() => { messageBox.innerText = '✏️ 请拼写'; }, 500);
@@ -3254,7 +3628,7 @@ const tagNames = {
                 }
                 levelCompleted = true; isPlaying = false;
                 messageBox.innerText = '⚠️ 没有图片数据，跳过此关';
-                nextBtn.style.display = 'inline-block';
+                questionArea.innerHTML = renderCompleteHtml('本关跳过', '所选词库没有图片题，直接前往下一关吧', '➡️ 下一关');
                 return;
             }
             messageBox.innerText = `🖼️ 看图选词 ${emojiWords.length} 题，加油！`;
@@ -3556,7 +3930,8 @@ const tagNames = {
                 showLevelUp(5, true);
                 playLevelUpSound();
                 speakPraise();
-                messageBox.innerText = '🎊 恭喜沫沫完成所有关卡！太棒啦！🎉';
+                messageBox.innerText = '🎊 恭喜沫沫完成所有关卡！太棒啦！';
+                questionArea.innerHTML = `<div class="q-complete"><div class="q-complete-icon">🏆</div><div class="q-complete-title">全部 12 关通关！</div><div class="q-complete-sub">共获得 ⭐ ${stars} 颗星星，超级厉害！</div><div class="stage-cta-row"><button class="action-button green" type="button" data-action="restart-game">🔄 再玩一次</button><button class="action-button secondary" type="button" data-action="go-home">🏠 返回选词</button></div></div>`;
                 nextBtn.style.display = 'none';
                 submitBtn.style.display = 'none';
                 submitBtn.onclick = null;
@@ -3615,14 +3990,16 @@ const tagNames = {
         // 无尽模式
         // ================================================================
         function startEndlessMode() {
-            const tagSelector = document.getElementById('tagSelector');
-            if (tagSelector) tagSelector.style.display = 'none';
-
             const words = getWordsByTags(selectedTags);
             if (words.length < 5) {
+                const app = document.getElementById('app');
+                if (app) app.classList.add('has-home-msg');
                 messageBox.innerText = `⚠️ 选中的词库只有 ${words.length} 个词，至少需要5个`;
                 return;
             }
+            const tagSelector = document.getElementById('tagSelector');
+            if (tagSelector) tagSelector.style.display = 'none';
+            setHomeMode(false);
 
             restartLevelBtn.style.display = 'none';
             isEndlessMode = true;
@@ -3807,7 +4184,7 @@ const tagNames = {
                 recordText = `🏆 最高纪录：答对 ${endlessBest} 题`;
             }
 
-            questionArea.innerHTML = `<div class="endless-summary"><div class="endless-summary-icon">🎊</div><div class="endless-summary-score">你答对了 ${endlessScore} 题！</div><div class="endless-summary-best">${recordText}</div></div>`;
+            questionArea.innerHTML = `<div class="endless-summary"><div class="endless-summary-icon">🎊</div><div class="endless-summary-score">你答对了 ${endlessScore} 题！</div><div class="endless-summary-best">${recordText}</div><div class="stage-cta-row"><button class="action-button green" type="button" data-action="replay-endless">🔄 再挑战</button><button class="action-button secondary" type="button" data-action="go-home">🏠 返回选词</button></div></div>`;
             messageBox.innerText = `♾️ 无尽模式结束，你答对了 ${endlessScore} 题～`;
 
             pauseBtn.style.display = 'none';
@@ -3908,9 +4285,8 @@ const tagNames = {
             } catch (e) {}
             renderTags();
             updateSelectAllLabel();
-            questionArea.innerHTML = `<div class="welcome-card"><div class="welcome-emoji">🦄</div><div class="welcome-title">欢迎来到彩虹单词乐园</div><div class="welcome-sub">先在上方勾选单元，点击「选词完成」就能开玩啦</div></div>`;
-            unitDisplay.innerText = '📚 请选择词库';
-            messageBox.innerText = '🌸 选择词库，点击「选词完成」开始';
+            refreshTagCountUI();
+            setHomeMode(true);
             updateTimeBar(1, 1);
 
             const selectAllBtn = document.getElementById('selectAllTagsBtn');
@@ -3919,6 +4295,21 @@ const tagNames = {
                     selectedTags = selectedTags.length === allTags.length ? ['unit1'] : [...allTags];
                     renderTags();
                     updateSelectAllLabel();
+                    refreshTagCountUI();
+                });
+            }
+
+            if (questionArea) {
+                questionArea.addEventListener('click', (e) => {
+                    const btn = e.target.closest('[data-action]');
+                    if (!btn) return;
+                    const act = btn.dataset.action;
+                    if (act === 'next-level') goToNextLevel();
+                    else if (act === 'restart-game') startGame();
+                    else if (act === 'replay-endless') startEndlessMode();
+                    else if (act === 'go-home') resetAll(true);
+                    else if (act === 'submit-fill') handleFillSubmit();
+                    else if (act === 'submit-spell') handleSpellSubmit();
                 });
             }
 
